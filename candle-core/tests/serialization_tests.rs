@@ -50,6 +50,34 @@ fn npz() -> Result<()> {
 }
 
 #[test]
+fn write_bytes_is_buffered() -> Result<()> {
+    struct CountWrites(usize, Vec<u8>);
+
+    impl std::io::Write for CountWrites {
+        fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+            self.0 += 1;
+            self.1.write(buf)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let t = Tensor::arange(0f32, 10_000f32, &candle_core::Device::Cpu)?;
+    let mut out = CountWrites(0, vec![]);
+    t.write_bytes(&mut out)?;
+    let expected: Vec<u8> = t
+        .to_vec1::<f32>()?
+        .into_iter()
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    assert_eq!(out.1, expected);
+    assert!(out.0 < 100, "{} writes", out.0);
+    Ok(())
+}
+
+#[test]
 fn safetensors() -> Result<()> {
     use candle_core::safetensors::Load;
 

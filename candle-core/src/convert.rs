@@ -101,7 +101,10 @@ from_tensor!(u8);
 impl Tensor {
     pub fn write_bytes<W: std::io::Write>(&self, f: &mut W) -> crate::Result<()> {
         use byteorder::{LittleEndian, WriteBytesExt};
+        use std::io::Write;
 
+        // The values are written one by one, and `f` may be a plain file.
+        let mut f = std::io::BufWriter::new(f);
         let vs = self.flatten_all()?;
         match self.dtype() {
             DType::BF16 => {
@@ -161,6 +164,7 @@ impl Tensor {
                 return Err(crate::Error::UnsupportedDTypeForOp(self.dtype(), "write_bytes").bt())
             }
         }
+        f.flush()?;
         Ok(())
     }
 }
